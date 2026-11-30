@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795435594357,
+  "lastUpdate": 1796044658617,
   "repoUrl": "https://github.com/vivantel/virage",
   "entries": {
     "Virage Quality Metrics": [
@@ -1095,6 +1095,143 @@ window.BENCHMARK_DATA = {
           {
             "name": "LexicalRecall@K",
             "value": 0.96,
+            "unit": "score"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "S. Strebulaev",
+            "username": "sergemso",
+            "email": "strebulaev@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "dbb1e3fb4c254808d5a32e0b259296a5849431a8",
+          "message": "fix(ci): install the md chunker the eval suite still names (#507)\n\nWhy: Release Eval Databases has failed on every run since 2026-08-18 with\n'Cannot load plugin @vivantel/virage-chunker-ce-md': retrieval-quality.suite.json\nmaps md filesets to that package, but the install step never installs it.\n0.1.11 is the version on npm. Not verified by a run (a run creates a release\nand commits to master); check with workflow_dispatch after merge.\n\nRefs: akasha docs/plans/cross-project-followups.md V1",
+          "timestamp": "2026-11-26T00:03:00Z",
+          "url": "https://github.com/vivantel/virage/commit/dbb1e3fb4c254808d5a32e0b259296a5849431a8"
+        },
+        "date": 1796044657664,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Overall Quality",
+            "value": 0.7253413729615612,
+            "unit": "score"
+          },
+          {
+            "name": "Chunking",
+            "value": 0.6772813803431037,
+            "unit": "score"
+          },
+          {
+            "name": "Cohesion",
+            "value": 0.6345161512492179,
+            "unit": "score"
+          },
+          {
+            "name": "Coherence",
+            "value": 0.7029050574048542,
+            "unit": "score"
+          },
+          {
+            "name": "Coverage",
+            "value": 0.75,
+            "unit": "score"
+          },
+          {
+            "name": "Metadata Extraction",
+            "value": 0.54013500245459,
+            "unit": "score"
+          },
+          {
+            "name": "Completeness",
+            "value": 0.4025,
+            "unit": "score"
+          },
+          {
+            "name": "BreadcrumbConsistency",
+            "value": 0.9879725085910652,
+            "unit": "score"
+          },
+          {
+            "name": "FQNCompleteness",
+            "value": 0,
+            "unit": "score"
+          },
+          {
+            "name": "SiblingIntegrity",
+            "value": 1,
+            "unit": "score"
+          },
+          {
+            "name": "Dense Input Prep",
+            "value": 0.9601254392056706,
+            "unit": "score"
+          },
+          {
+            "name": "TextPurity",
+            "value": 0.9750715001036954,
+            "unit": "score"
+          },
+          {
+            "name": "EnrichmentQuality",
+            "value": 0.9451793783076458,
+            "unit": "score"
+          },
+          {
+            "name": "Dense Embedding",
+            "value": 0.7114879036318039,
+            "unit": "score"
+          },
+          {
+            "name": "SelfRecall@K",
+            "value": 0.98,
+            "unit": "score"
+          },
+          {
+            "name": "IntrinsicDimension",
+            "value": 0.19345238095238096,
+            "unit": "score"
+          },
+          {
+            "name": "Uniformity",
+            "value": 0.44044869227548133,
+            "unit": "score"
+          },
+          {
+            "name": "Isotropy",
+            "value": 0.10154060075772653,
+            "unit": "score"
+          },
+          {
+            "name": "OutlierFraction",
+            "value": 1,
+            "unit": "score"
+          },
+          {
+            "name": "Sparse Input Prep",
+            "value": 0.9495081091485151,
+            "unit": "score"
+          },
+          {
+            "name": "TermCoverage",
+            "value": 0.9495081091485151,
+            "unit": "score"
+          },
+          {
+            "name": "Lexical Retrieval",
+            "value": 0.98,
+            "unit": "score"
+          },
+          {
+            "name": "LexicalRecall@K",
+            "value": 0.98,
             "unit": "score"
           }
         ]
