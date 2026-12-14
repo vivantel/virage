@@ -22,6 +22,7 @@ chunker-docx   = ["dep:docx-rs"]
 chunker-latex  = []
 chunker-lang   = [
     "dep:tree-sitter",
+    "dep:streaming-iterator",
     "dep:tree-sitter-python",
     "dep:tree-sitter-javascript",
     "dep:tree-sitter-typescript",
@@ -141,7 +142,9 @@ comrak  = { version = "0.52", optional = true }
 lopdf   = { version = "0.41", default-features = false, optional = true }
 docx-rs = { version = "0.4",  default-features = false, optional = true }
 
-tree-sitter            = { version = "0.23", optional = true }
+# 0.25 accepts grammar ABI 15 (tree-sitter-c-sharp 0.23.5 needs it; 0.23 loads ABI 13..14 only)
+tree-sitter            = { version = "0.25", optional = true }
+streaming-iterator     = { version = "0.1", optional = true }
 tree-sitter-python     = { version = "0.23", optional = true }
 tree-sitter-javascript = { version = "0.23", optional = true }
 tree-sitter-typescript = { version = "0.23", optional = true }

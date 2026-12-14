@@ -56,7 +56,7 @@ Built-in chunker keys:
 | `pdf` | | `.pdf` — text layer extraction |
 | `docx` | `word` | `.docx` — Word documents |
 | `latex` | `tex` | `.tex` — LaTeX |
-| `lang` | `code` | `.rs`, `.py`, `.ts`, `.tsx`, `.js`, `.jsx`, `.go`, `.java`, `.c`, `.cpp` |
+| `lang` | `code` | `.rs`, `.py`, `.ts`, `.tsx`, `.js`, `.jsx`, `.go`, `.java`, `.c`, `.cpp`, `.cs`, `.rb` |
 
 WASM plugin example:
 
