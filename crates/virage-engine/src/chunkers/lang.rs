@@ -1,3 +1,4 @@
+use streaming_iterator::StreamingIterator;
 use tree_sitter::{Language, Node, Parser, Query, QueryCursor};
 use virage_vidoc::{DocNode, DocNodeAttrs, DocNodeType};
 
@@ -421,9 +422,9 @@ fn extract_fqn(
     let (query_str, capture_name) = fqn_query_for_lang(lang)?;
     let query = Query::new(&lang.ts_language(), query_str).ok()?;
     let mut cursor = QueryCursor::new();
-    let matches = cursor.matches(&query, node, src);
+    let mut matches = cursor.matches(&query, node, src);
     let mut def_name = None;
-    for m in matches {
+    while let Some(m) = matches.next() {
         for capture in m.captures {
             if query.capture_names()[capture.index as usize] == capture_name {
                 def_name = Some(
@@ -460,7 +461,8 @@ fn extract_imports(root: tree_sitter::Node, src: &[u8], lang: &Lang) -> Vec<Stri
     };
     let mut cursor = QueryCursor::new();
     let mut imports = Vec::new();
-    for m in cursor.matches(&query, root, src) {
+    let mut matches = cursor.matches(&query, root, src);
+    while let Some(m) = matches.next() {
         for capture in m.captures {
             if query.capture_names()[capture.index as usize] == capture_name {
                 let import_text = String::from_utf8_lossy(
@@ -912,9 +914,6 @@ mod tests {
     }
 
     #[test]
-    // tree-sitter-c-sharp 0.23 targets grammar ABI 15; the linked tree-sitter supports ≤14.
-    // Update tree-sitter-c-sharp to a compatible version to unskip.
-    #[ignore = "tree-sitter-c-sharp ABI mismatch"]
     fn csharp_method_emits_section() {
         let src = b"public class Greeter {\n    public string Hello(string name) => $\"Hello, {name}!\";\n}\n";
         let doc = parse_doc(src, &Lang::CSharp).unwrap();
