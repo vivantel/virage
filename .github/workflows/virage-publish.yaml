@@ -260,6 +260,13 @@ jobs:
       - name: Build (win32-x64-msvc)
         if: matrix.platform-name == 'win32-x64-msvc' && (inputs.platform == '' || inputs.platform == matrix.platform-name)
         run: |
+          # ort-sys (copy-dylibs) copies its DLLs into <profile>/examples and <profile>/deps (and the same under build/);
+          # on a fresh --target build those directories do not exist yet and fs::copy panics with "path not found".
+          foreach ($d in 'release', 'release\build') {
+            foreach ($sub in 'examples', 'deps') {
+              New-Item -ItemType Directory -Force "target\x86_64-pc-windows-msvc\$d\$sub" | Out-Null
+            }
+          }
           cargo build -p virage-engine --bin virage --release `
             --target x86_64-pc-windows-msvc `
             --features cli-binary,download-binaries,store-lancedb `
