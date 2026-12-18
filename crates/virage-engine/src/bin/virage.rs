@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand};
 use virage_engine::cli::{
     self, BenchArgs, ChunksArgs, ChunksCommand, ConfigPathArg, DashboardArgs, DbPathArg, EvalArgs,
-    IndexArgs, PackArgs, PluginArgs, QualityArgs, QueryArgs, QueryHttpArgs, QueryServeArgs,
+    GcArgs, IndexArgs, PackArgs, PluginArgs, QualityArgs, QueryArgs, QueryHttpArgs, QueryServeArgs,
     ReadSkillSummaryArgs, ServeArgs, StoreArgs, StoreCommand, TelemetryArgs,
 };
 use virage_engine::config::{find_config, load_config};
