@@ -312,6 +312,9 @@ struct LanceDbOptions {
     uri: String,
     #[serde(default = "default_lancedb_table")]
     table_name: String,
+    /// Version retention / auto-maintenance; bounded by default.
+    #[serde(default)]
+    retention: crate::stores::RetentionPolicy,
 }
 
 #[cfg(any(feature = "store-lancedb", feature = "store-dylib"))]
@@ -756,11 +759,10 @@ pub fn resolve_store(
             #[cfg(feature = "store-lancedb")]
             {
                 let opts: LanceDbOptions = parse_options(spec)?;
-                Ok(Arc::new(crate::stores::lancedb::LanceDbStore::new(
-                    &opts.uri,
-                    &opts.table_name,
-                    dims,
-                )))
+                Ok(Arc::new(
+                    crate::stores::lancedb::LanceDbStore::new(&opts.uri, &opts.table_name, dims)
+                        .with_retention(opts.retention),
+                ))
             }
             // A binary built with store-dylib instead of store-lancedb (no static lancedb link)
             // still serves an existing "@vivantel/virage-store-lancedb" config transparently —
@@ -779,6 +781,10 @@ pub fn resolve_store(
                     serde_json::Value::from(opts.table_name),
                 );
                 config.insert("dimensions".to_string(), serde_json::Value::from(dims));
+                config.insert(
+                    "retention".to_string(),
+                    serde_json::to_value(&opts.retention)?,
+                );
                 let config_json = serde_json::to_string(&config)?;
                 Ok(Arc::new(crate::stores::dylib::DylibStore::open(
                     &plugin_path,

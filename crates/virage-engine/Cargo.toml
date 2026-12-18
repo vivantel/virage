@@ -41,7 +41,7 @@ source-git    = ["dep:git2", "dep:tokio", "dep:async-trait", "dep:futures", "dep
 source-localfs = ["dep:walkdir", "dep:tokio", "dep:async-trait", "dep:futures", "dep:bytes", "dep:anyhow", "dep:sha2", "dep:globset"]
 # Phase 3 — vector store adapters
 store-all      = ["store-lancedb", "store-qdrant", "store-postgres", "store-chromadb", "db-sqlite"]
-store-lancedb  = ["dep:lancedb", "dep:arrow-array", "dep:arrow-schema", "dep:tokio", "dep:async-trait", "dep:anyhow", "dep:futures"]
+store-lancedb  = ["dep:serde", "dep:lancedb", "dep:arrow-array", "dep:arrow-schema", "dep:tokio", "dep:async-trait", "dep:anyhow", "dep:futures"]
 store-qdrant   = ["dep:qdrant-client", "dep:tokio", "dep:async-trait", "dep:anyhow"]
 store-postgres = ["dep:sqlx", "dep:tokio", "dep:async-trait", "dep:anyhow"]
 store-chromadb = ["dep:reqwest", "dep:tokio", "dep:async-trait", "dep:anyhow", "dep:serde"]

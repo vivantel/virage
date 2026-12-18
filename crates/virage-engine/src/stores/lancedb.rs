@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
 use arrow_array::{
@@ -12,10 +12,12 @@ use futures::TryStreamExt;
 use lancedb::index::scalar::{FtsIndexBuilder, FullTextSearchQuery};
 use lancedb::index::Index;
 use lancedb::query::{ExecutableQuery, QueryBase, Select};
+use lancedb::table::{CompactionOptions, Duration, OptimizeAction, OptimizeOptions};
 use lancedb::{Connection, Table};
 
 use super::{
-    validate_tag_filter, IndexMeta, SearchOptions, SearchResult, VectorDocument, VectorStore,
+    validate_tag_filter, IndexMeta, MaintenanceReport, RetentionPolicy, SearchOptions,
+    SearchResult, StoreHealth, VectorDocument, VectorStore,
 };
 
 fn sql_in_list(items: &[&str]) -> String {
@@ -108,6 +110,14 @@ pub struct LanceDbStore {
     schema: SchemaRef,
     state: tokio::sync::RwLock<Option<LanceState>>,
     fts_created: AtomicBool,
+    retention: RetentionPolicy,
+    /// Committed writes since the last maintenance pass.
+    writes_since_optimize: AtomicU32,
+    /// Serialises maintenance passes within this process.
+    maintaining: tokio::sync::Mutex<()>,
+    /// Whether the first-write bloat check has run. Done on the write path, not in
+    /// `initialize`, so read-only users (`serve`, `status`) never modify the store.
+    startup_checked: AtomicBool,
 }
 
 struct LanceState {
@@ -145,6 +155,120 @@ impl LanceDbStore {
             schema,
             state: tokio::sync::RwLock::new(None),
             fts_created: AtomicBool::new(false),
+            retention: RetentionPolicy::default(),
+            writes_since_optimize: AtomicU32::new(0),
+            maintaining: tokio::sync::Mutex::new(()),
+            startup_checked: AtomicBool::new(false),
+        }
+    }
+
+    /// Replace the default version-retention policy.
+    pub fn with_retention(mut self, retention: RetentionPolicy) -> Self {
+        self.retention = retention;
+        self
+    }
+
+    /// Local table directory, or `None` for remote URIs (size is not measurable).
+    fn table_dir(&self) -> Option<std::path::PathBuf> {
+        if self.uri.contains("://") {
+            return None;
+        }
+        Some(std::path::Path::new(&self.uri).join(format!("{}.lance", self.table_name)))
+    }
+
+    fn dir_size(path: &std::path::Path) -> u64 {
+        let mut total = 0;
+        let mut stack = vec![path.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for e in entries.flatten() {
+                match e.metadata() {
+                    Ok(m) if m.is_dir() => stack.push(e.path()),
+                    Ok(m) => total += m.len(),
+                    Err(_) => {}
+                }
+            }
+        }
+        total
+    }
+
+    fn store_bytes(&self) -> Option<u64> {
+        self.table_dir().map(|d| Self::dir_size(&d))
+    }
+
+    /// `(total, kept)` versions: a prune with the current policy keeps the latest version
+    /// plus every version younger than `keep_minutes`.
+    async fn versions_kept(&self, table: &Table) -> anyhow::Result<(usize, usize)> {
+        let versions = table.list_versions().await?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        let cutoff = now - (self.retention.keep_minutes as i64) * 60;
+        let latest = versions.iter().map(|v| v.version).max();
+        let kept = versions
+            .iter()
+            .filter(|v| Some(v.version) == latest || v.timestamp.timestamp() >= cutoff)
+            .count();
+        Ok((versions.len(), kept))
+    }
+
+    async fn run_optimize(&self, table: &Table) -> anyhow::Result<()> {
+        // Compact small fragments, merge new rows into the existing FTS index (no full
+        // rebuild), then prune history. `delete_unverified: false` leaves files that a
+        // concurrent writer may still be committing alone.
+        table
+            .optimize(OptimizeAction::Compact {
+                options: CompactionOptions::default(),
+                remap_options: None,
+            })
+            .await?;
+        table
+            .optimize(OptimizeAction::Index(OptimizeOptions::default()))
+            .await?;
+        table
+            .optimize(OptimizeAction::Prune {
+                older_than: Some(Duration::minutes(self.retention.keep_minutes as i64)),
+                delete_unverified: Some(false),
+                error_if_tagged_old_versions: Some(false),
+            })
+            .await?;
+        Ok(())
+    }
+
+    /// Count a committed write and run maintenance once enough have accumulated.
+    /// Maintenance failure must not fail the write that triggered it.
+    async fn after_write(&self, table: &Table) {
+        // First write in this process: reclaim a store that already accumulated history
+        // (e.g. from before retention existed) instead of waiting for N more writes.
+        let threshold = self.retention.optimize_on_start_above;
+        if threshold > 0 && !self.startup_checked.swap(true, Ordering::Relaxed) {
+            if let Ok((total, _)) = self.versions_kept(table).await {
+                if total > threshold {
+                    let _guard = self.maintaining.lock().await;
+                    match self.run_optimize(table).await {
+                        Ok(()) => self.writes_since_optimize.store(0, Ordering::Relaxed),
+                        Err(e) => eprintln!("virage: lancedb startup maintenance failed: {e}"),
+                    }
+                    return;
+                }
+            }
+        }
+        let every = self.retention.optimize_every_writes;
+        if every == 0 {
+            return;
+        }
+        if self.writes_since_optimize.fetch_add(1, Ordering::Relaxed) + 1 < every {
+            return;
+        }
+        let Ok(_guard) = self.maintaining.try_lock() else {
+            return; // another pass is already running
+        };
+        self.writes_since_optimize.store(0, Ordering::Relaxed);
+        if let Err(e) = self.run_optimize(table).await {
+            eprintln!("virage: lancedb maintenance failed (will retry): {e}");
         }
     }
 
@@ -349,12 +473,15 @@ impl VectorStore for LanceDbStore {
 
         let table = if names.contains(&self.table_name) {
             let existing = conn.open_table(&self.table_name).execute().await?;
-            // Probe FTS — try creating it; if it already exists, mark as created.
-            let probe = existing
-                .create_index(&["sparse_text"], Index::FTS(FtsIndexBuilder::default()))
-                .execute()
-                .await;
-            self.fts_created.store(probe.is_ok(), Ordering::Relaxed);
+            // Probe FTS by listing indices. Never call `create_index` here: it replaces by
+            // default, rebuilding the whole index (a new `_indices/<uuid>/`) on every
+            // process start and leaving the previous one behind (issue #213).
+            let has_fts = existing
+                .list_indices()
+                .await?
+                .iter()
+                .any(|i| i.columns.iter().any(|c| c == "sparse_text"));
+            self.fts_created.store(has_fts, Ordering::Relaxed);
             existing
         } else {
             let tbl = conn
@@ -392,6 +519,7 @@ impl VectorStore for LanceDbStore {
             // Concurrent upsert may have already created it — treat that as success.
             self.fts_created.store(result.is_ok(), Ordering::Relaxed);
         }
+        self.after_write(&table).await;
         Ok(())
     }
 
@@ -402,6 +530,7 @@ impl VectorStore for LanceDbStore {
         let table = self.get_table().await?;
         let list = sql_in_list(files);
         table.delete(&format!("source_file IN ({list})")).await?;
+        self.after_write(&table).await;
         Ok(())
     }
 
@@ -579,6 +708,43 @@ impl VectorStore for LanceDbStore {
         });
         std::fs::write(&path, serde_json::to_string_pretty(&v)?)?;
         Ok(())
+    }
+
+    async fn health(&self) -> anyhow::Result<Option<StoreHealth>> {
+        let table = self.get_table().await?;
+        let stats = table.stats().await?;
+        let versions = table.list_versions().await?.len();
+        Ok(Some(StoreHealth {
+            versions,
+            size_bytes: self.store_bytes(),
+            rows: stats.num_rows,
+            fragments: stats.fragment_stats.num_fragments,
+        }))
+    }
+
+    async fn maintain(&self, dry_run: bool) -> anyhow::Result<Option<MaintenanceReport>> {
+        let table = self.get_table().await?;
+        let bytes_before = self.store_bytes();
+        let (versions_before, kept) = self.versions_kept(&table).await?;
+        if dry_run {
+            return Ok(Some(MaintenanceReport {
+                dry_run: true,
+                versions_before,
+                versions_after: kept,
+                bytes_before,
+                bytes_after: None,
+            }));
+        }
+        let _guard = self.maintaining.lock().await;
+        self.run_optimize(&table).await?;
+        self.writes_since_optimize.store(0, Ordering::Relaxed);
+        Ok(Some(MaintenanceReport {
+            dry_run: false,
+            versions_before,
+            versions_after: table.list_versions().await?.len(),
+            bytes_before,
+            bytes_after: self.store_bytes(),
+        }))
     }
 }
 
@@ -877,5 +1043,110 @@ mod tests {
             .await
             .expect("full-text query must not error");
         assert_eq!(rows.first().map(|r| r.id.as_str()), Some("later-row"));
+    }
+
+    // ── Retention (issue #213) ────────────────────────────────────────────────
+
+    fn index_dirs(uri: &str) -> usize {
+        std::fs::read_dir(
+            std::path::Path::new(uri)
+                .join("documents.lance")
+                .join("_indices"),
+        )
+        .map(|d| d.count())
+        .unwrap_or(0)
+    }
+
+    fn aggressive() -> RetentionPolicy {
+        RetentionPolicy {
+            keep_minutes: 0,
+            optimize_every_writes: 5,
+            optimize_on_start_above: 0,
+        }
+    }
+
+    #[tokio::test]
+    async fn reinitialize_does_not_rebuild_the_fts_index() {
+        let uri = temp_uri();
+        let store = LanceDbStore::new(uri.clone(), "documents", DIMS);
+        store.initialize().await.unwrap();
+        store.upsert(&make_docs(5)).await.unwrap();
+        let before = index_dirs(&uri);
+        assert!(before >= 1, "first upsert must create the FTS index");
+
+        for _ in 0..3 {
+            let again = LanceDbStore::new(uri.clone(), "documents", DIMS);
+            again.initialize().await.unwrap();
+        }
+        assert_eq!(
+            index_dirs(&uri),
+            before,
+            "initialize must not create index dirs"
+        );
+    }
+
+    #[tokio::test]
+    async fn auto_maintenance_bounds_version_count() {
+        let store = LanceDbStore::new(temp_uri(), "documents", DIMS).with_retention(aggressive());
+        store.initialize().await.unwrap();
+        let docs = make_docs(3);
+        for _ in 0..30 {
+            store.upsert(&docs).await.unwrap();
+        }
+        let health = store
+            .health()
+            .await
+            .unwrap()
+            .expect("lancedb reports health");
+        assert!(
+            health.versions < 15,
+            "30 writes must not leave 30+ versions, got {}",
+            health.versions
+        );
+        // Search must still work after compaction + pruning.
+        let hits = store
+            .search(&[0.5; DIMS], 3, SearchOptions::default())
+            .await
+            .unwrap();
+        assert!(!hits.is_empty());
+    }
+
+    #[tokio::test]
+    async fn dry_run_maintenance_changes_nothing() {
+        let no_auto = RetentionPolicy {
+            keep_minutes: 0,
+            optimize_every_writes: 0,
+            optimize_on_start_above: 0,
+        };
+        let store = LanceDbStore::new(temp_uri(), "documents", DIMS).with_retention(no_auto);
+        store.initialize().await.unwrap();
+        for _ in 0..6 {
+            store.upsert(&make_docs(3)).await.unwrap();
+        }
+        let before = store.health().await.unwrap().unwrap().versions;
+        let dry = store.maintain(true).await.unwrap().unwrap();
+        assert!(dry.dry_run);
+        assert_eq!(dry.versions_before, before);
+        assert!(dry.versions_after < before, "would prune history");
+        assert_eq!(store.health().await.unwrap().unwrap().versions, before);
+
+        let real = store.maintain(false).await.unwrap().unwrap();
+        assert!(real.versions_after < before);
+        assert_eq!(
+            store.health().await.unwrap().unwrap().versions,
+            real.versions_after
+        );
+    }
+
+    #[tokio::test]
+    async fn default_retention_keeps_recent_versions() {
+        let store = fresh_store().await;
+        for _ in 0..5 {
+            store.upsert(&make_docs(2)).await.unwrap();
+        }
+        let before = store.health().await.unwrap().unwrap().versions;
+        let r = store.maintain(false).await.unwrap().unwrap();
+        // All versions are younger than the default 60 minutes.
+        assert!(r.versions_after >= before, "recent versions must survive");
     }
 }

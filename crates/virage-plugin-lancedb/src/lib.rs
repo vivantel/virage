@@ -139,7 +139,8 @@ pub unsafe extern "C" fn virage_store_create(
             .enable_all()
             .build()
             .map_err(|e| anyhow::anyhow!("failed to start plugin Tokio runtime: {e}"))?;
-        let store = LanceDbStore::new(cfg.uri, cfg.table_name, cfg.dimensions);
+        let store = LanceDbStore::new(cfg.uri, cfg.table_name, cfg.dimensions)
+            .with_retention(cfg.retention);
         let handle = Box::new(Handle { rt, store });
         Ok(Box::into_raw(handle) as *mut c_void)
     }));

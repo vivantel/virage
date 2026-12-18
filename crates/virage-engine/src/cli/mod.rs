@@ -52,7 +52,7 @@ pub use query_http::{cmd_query_http, QueryHttpArgs};
 pub use query_serve::{cmd_query_serve, QueryServeArgs};
 pub use report::{cmd_chunks_report, cmd_report, ChunksArgs, ChunksCommand};
 pub use serve::{cmd_serve, ServeArgs};
-pub use store::{cmd_store_perf, cmd_store_stats, StoreArgs, StoreCommand};
+pub use store::{cmd_gc, cmd_store_perf, cmd_store_stats, GcArgs, StoreArgs, StoreCommand};
 pub use telemetry::{cmd_telemetry, TelemetryArgs, TelemetryCommand};
 pub use update::cmd_update;
 pub use validate::{cmd_check, cmd_validate};

@@ -108,6 +108,9 @@ enum Commands {
     Telemetry(TelemetryArgs),
     /// Vector store sub-commands.
     Store(StoreArgs),
+    /// Compact the vector store and prune old versions (also: `optimize`).
+    #[command(aliases = ["optimize"])]
+    Gc(GcArgs),
     /// Chunk-level sub-commands.
     Chunks(ChunksArgs),
     /// Start the MCP server.
@@ -295,6 +298,7 @@ async fn main() {
             StoreCommand::Stats(a) => cli::cmd_store_stats(a, cli.verbose, format, config).await,
             StoreCommand::Perf(a) => cli::cmd_store_perf(a, cli.verbose, format, config).await,
         },
+        Some(Commands::Gc(args)) => cli::cmd_gc(args, cli.verbose, format, config).await,
         Some(Commands::Chunks(args)) => match args.command {
             ChunksCommand::Report(a) => cli::cmd_chunks_report(a, cli.verbose, format),
         },
