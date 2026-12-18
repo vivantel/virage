@@ -204,13 +204,13 @@ impl LanceDbStore {
         let versions = table.list_versions().await?;
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
+            .map(|d| d.as_millis() as i64)
             .unwrap_or(0);
-        let cutoff = now - (self.retention.keep_minutes as i64) * 60;
+        let cutoff = now - (self.retention.keep_minutes as i64) * 60_000;
         let latest = versions.iter().map(|v| v.version).max();
         let kept = versions
             .iter()
-            .filter(|v| Some(v.version) == latest || v.timestamp.timestamp() >= cutoff)
+            .filter(|v| Some(v.version) == latest || v.timestamp.timestamp_millis() >= cutoff)
             .count();
         Ok((versions.len(), kept))
     }
