@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797274485255,
+  "lastUpdate": 1797848394590,
   "repoUrl": "https://github.com/vivantel/virage",
   "entries": {
     "Virage Quality Metrics": [
@@ -1506,6 +1506,153 @@ window.BENCHMARK_DATA = {
           {
             "name": "LexicalRecall@K",
             "value": 0.98,
+            "unit": "score"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "S. Strebulaev",
+            "username": "sergemso",
+            "email": "strebulaev@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "78f620e607d66016d61f62f7a5ea45c51fce7fa7",
+          "message": "fix(ci): create the dirs ort-sys copy-dylibs writes to before the win32 build (#511)",
+          "timestamp": "2026-12-15T10:07:42Z",
+          "url": "https://github.com/vivantel/virage/commit/78f620e607d66016d61f62f7a5ea45c51fce7fa7"
+        },
+        "date": 1797848393322,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Overall Quality",
+            "value": 0.653987294821349,
+            "unit": "score"
+          },
+          {
+            "name": "Chunking",
+            "value": 0.5023070841650381,
+            "unit": "score"
+          },
+          {
+            "name": "Cohesion",
+            "value": 0.6334718846119438,
+            "unit": "score"
+          },
+          {
+            "name": "Integrity",
+            "value": 0.12800851970181043,
+            "unit": "score"
+          },
+          {
+            "name": "Coherence",
+            "value": 0.7594563085604029,
+            "unit": "score"
+          },
+          {
+            "name": "Coverage",
+            "value": 0.86,
+            "unit": "score"
+          },
+          {
+            "name": "Metadata Extraction",
+            "value": 0.46749338624338627,
+            "unit": "score"
+          },
+          {
+            "name": "Completeness",
+            "value": 0.475,
+            "unit": "score"
+          },
+          {
+            "name": "BreadcrumbConsistency",
+            "value": 0.9880952380952381,
+            "unit": "score"
+          },
+          {
+            "name": "FQNCompleteness",
+            "value": 0,
+            "unit": "score"
+          },
+          {
+            "name": "ImportResolution",
+            "value": 0.640625,
+            "unit": "score"
+          },
+          {
+            "name": "SiblingIntegrity",
+            "value": 0,
+            "unit": "score"
+          },
+          {
+            "name": "Dense Input Prep",
+            "value": 0.9590601616739404,
+            "unit": "score"
+          },
+          {
+            "name": "TextPurity",
+            "value": 0.9766532644128938,
+            "unit": "score"
+          },
+          {
+            "name": "EnrichmentQuality",
+            "value": 0.941467058934987,
+            "unit": "score"
+          },
+          {
+            "name": "Dense Embedding",
+            "value": 0.6938022531422947,
+            "unit": "score"
+          },
+          {
+            "name": "SelfRecall@K",
+            "value": 0.96,
+            "unit": "score"
+          },
+          {
+            "name": "IntrinsicDimension",
+            "value": 0.19717261904761907,
+            "unit": "score"
+          },
+          {
+            "name": "Uniformity",
+            "value": 0.3959181585500571,
+            "unit": "score"
+          },
+          {
+            "name": "Isotropy",
+            "value": 0.11324773565447999,
+            "unit": "score"
+          },
+          {
+            "name": "OutlierFraction",
+            "value": 0.98,
+            "unit": "score"
+          },
+          {
+            "name": "Sparse Input Prep",
+            "value": 0.9543217792555061,
+            "unit": "score"
+          },
+          {
+            "name": "TermCoverage",
+            "value": 0.9543217792555061,
+            "unit": "score"
+          },
+          {
+            "name": "Lexical Retrieval",
+            "value": 0.89,
+            "unit": "score"
+          },
+          {
+            "name": "LexicalRecall@K",
+            "value": 0.89,
             "unit": "score"
           }
         ]
