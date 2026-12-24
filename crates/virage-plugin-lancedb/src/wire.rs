@@ -153,4 +153,7 @@ pub struct WireStoreConfig {
     pub uri: String,
     pub table_name: String,
     pub dimensions: usize,
+    /// Absent from configs written by older engines: the default retention applies.
+    #[serde(default)]
+    pub retention: virage_engine::stores::RetentionPolicy,
 }

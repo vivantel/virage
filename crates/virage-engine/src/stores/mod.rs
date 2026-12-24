@@ -190,6 +190,69 @@ pub trait VectorStore: Send + Sync {
     async fn write_meta(&self, _meta: &IndexMeta) -> anyhow::Result<()> {
         Ok(())
     }
+    /// Report on-disk size and version count. `Ok(None)` means this backend has no
+    /// versioned on-disk storage to report on.
+    #[must_use = "health must be used or shown"]
+    async fn health(&self) -> anyhow::Result<Option<StoreHealth>> {
+        Ok(None)
+    }
+    /// Compact, prune old versions and optimise indices. With `dry_run` nothing is
+    /// modified and the report only says what would be pruned. `Ok(None)` means this
+    /// backend has nothing to maintain.
+    #[must_use = "maintenance report must be used or shown"]
+    async fn maintain(&self, _dry_run: bool) -> anyhow::Result<Option<MaintenanceReport>> {
+        Ok(None)
+    }
+}
+
+/// Snapshot of a versioned store's footprint (`virage status`, `virage gc`).
+#[derive(Debug, Clone, Default)]
+pub struct StoreHealth {
+    /// Table versions still on disk.
+    pub versions: usize,
+    /// Total size of the store directory in bytes; `None` for non-local URIs.
+    pub size_bytes: Option<u64>,
+    pub rows: usize,
+    pub fragments: usize,
+}
+
+/// What a `maintain` call did (or, for a dry run, would do).
+#[derive(Debug, Clone, Default)]
+pub struct MaintenanceReport {
+    pub dry_run: bool,
+    pub versions_before: usize,
+    /// Versions that remain afterwards; for a dry run, the versions that would remain.
+    pub versions_after: usize,
+    pub bytes_before: Option<u64>,
+    pub bytes_after: Option<u64>,
+}
+
+/// Version-retention policy for stores that keep history (LanceDB).
+///
+/// Unbounded history is what grew a 316 MB corpus to 40 GB (every write left a full
+/// FTS index behind), so retention is bounded by default.
+#[cfg(any(feature = "store-lancedb", feature = "store-dylib"))]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields, default)]
+pub struct RetentionPolicy {
+    /// Versions younger than this many minutes are kept (so readers holding an older
+    /// version open are not cut off). The latest version is always kept.
+    pub keep_minutes: u64,
+    /// Run maintenance automatically after this many committed writes. `0` disables it.
+    pub optimize_every_writes: u32,
+    /// Run maintenance on startup when more than this many versions exist. `0` disables it.
+    pub optimize_on_start_above: usize,
+}
+
+#[cfg(any(feature = "store-lancedb", feature = "store-dylib"))]
+impl Default for RetentionPolicy {
+    fn default() -> Self {
+        Self {
+            keep_minutes: 60,
+            optimize_every_writes: 50,
+            optimize_on_start_above: 100,
+        }
+    }
 }
 
 #[cfg(feature = "store-chromadb")]

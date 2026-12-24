@@ -82,6 +82,10 @@ pub fn cmd_viz(verbose: u8, format: OutputFormat) -> anyhow::Result<()> {
 
 // ─── status ──────────────────────────────────────────────────────────────────
 
+/// `virage status` warns above these store footprints.
+const STORE_VERSIONS_WARN: usize = 500;
+const STORE_BYTES_WARN: u64 = 5 * 1024 * 1024 * 1024;
+
 pub async fn cmd_status(
     _args: DbPathArg,
     verbose: u8,
@@ -134,6 +138,20 @@ pub async fn cmd_status(
                             "  Store       ✓  {}",
                             cfg.providers.vector_store.package
                         ));
+                        if let Ok(Some(h)) = store.health().await {
+                            let size = h
+                                .size_bytes
+                                .map(|b| format!(", {}", super::store::fmt_bytes(b)))
+                                .unwrap_or_default();
+                            let warn = h.versions > STORE_VERSIONS_WARN
+                                || h.size_bytes.is_some_and(|b| b > STORE_BYTES_WARN);
+                            let mark = if warn { "⚠" } else { " " };
+                            out.info(&format!(
+                                "  Versions    {mark}  {}{size}{}",
+                                h.versions,
+                                if warn { "  — run `virage gc`" } else { "" }
+                            ));
+                        }
                         true
                     }
                     Ok(Err(e)) => {
